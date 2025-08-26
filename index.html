@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fluorescence Image Analyzer</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Fluorescence Image Analyzer</h1>
+            <p>Analyze red/green fluorescence images for cellular cluster quantification</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Image Upload Section -->
+            <div class="upload-section">
+                <div class="upload-box" id="uploadBox">
+                    <i class="upload-icon">📁</i>
+                    <p>Drop fluorescence image here or click to upload</p>
+                    <input type="file" id="imageInput" accept="image/*" hidden>
+                </div>
+            </div>
+
+            <!-- Analysis Controls -->
+            <div class="controls-panel" id="controlsPanel" style="display: none;">
+                <div class="control-group">
+                    <h3>ROI Selection</h3>
+                    <p><small>💡 Click and drag on the image to draw a free-form ROI</small></p>
+                    <button id="drawRoiBtn" class="btn primary">Enable ROI Drawing</button>
+                    <button id="clearRoiBtn" class="btn secondary">Clear ROI</button>
+                </div>
+
+                <div class="control-group">
+                    <h3>Threshold Settings</h3>
+                    <div class="threshold-explanation">
+                        <p><small>💡 Thresholds control which pixels are detected as fluorescent signals (0-255 scale)</small></p>
+                    </div>
+                    <div class="threshold-control">
+                        <label for="greenThreshold">
+                            Green Threshold: <span id="greenValue">20</span>
+                            <span class="tooltip" title="Minimum brightness for green pixels. Lower = more sensitive (captures dim signals + noise). Higher = less sensitive (only bright signals).">ⓘ</span>
+                        </label>
+                        <input type="range" id="greenThreshold" min="0" max="255" value="20">
+                        <!-- <div class="threshold-hint">
+                            <small>← More sensitive (dim signals) | Less sensitive (bright only) →</small>
+                        </div> -->
+                    </div>
+                    <div class="threshold-control">
+                        <label for="redThreshold">
+                            Red Threshold: <span id="redValue">10</span>
+                            <span class="tooltip" title="Minimum brightness for red background pixels. Used to identify red regions that might surround green clusters. DIRECTLY affects 'Green Islands in Red' count.">ⓘ</span>
+                        </label>
+                        <input type="range" id="redThreshold" min="0" max="255" value="10">
+                        <!-- <div class="threshold-hint">
+                            <small>← More red background detected | Less red background detected →</small>
+                        </div> -->
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <h3>Analysis</h3>
+                    <button id="analyzeBtn" class="btn primary">Analyze Clusters</button>
+                    <button id="exportBtn" class="btn secondary" disabled>Export Results (CSV)</button>
+                </div>
+
+                <div class="control-group">
+                    <h3>Visualization</h3>
+                    <div class="checkbox-group">
+                        <label><input type="checkbox" id="showGreenClusters" checked> Show Green Clusters</label>
+                        <label><input type="checkbox" id="showRedClusters"> Show Red Background (Context)</label>
+                        <label><input type="checkbox" id="showSurrounded" checked> Highlight Green Islands in Red</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Image Canvas Section -->
+            <div class="canvas-section" id="canvasSection" style="display: none;">
+                <div class="canvas-container">
+                    <canvas id="imageCanvas"></canvas>
+                    <canvas id="overlayCanvas"></canvas>
+                </div>
+            </div>
+
+            <!-- Results Panel -->
+            <div class="results-panel" id="resultsPanel" style="display: none;">
+                <h3>Analysis Results</h3>
+                <div class="results-grid">
+                    <div class="result-card">
+                        <h4>Green Clusters (Notch-OFF)</h4>
+                        <div class="metric">
+                            <span class="label">Total Count:</span>
+                            <span class="value" id="greenClusterCount">-</span>
+                        </div>
+                        <div class="metric">
+                            <span class="label">Singletons:</span>
+                            <span class="value" id="greenSingletons">-</span>
+                        </div>
+                        <div class="metric">
+                            <span class="label">Avg Size (px²):</span>
+                            <span class="value" id="greenAvgSize">-</span>
+                        </div>
+                    </div>
+                    
+                    <div class="result-card">
+                        <h4>Background Context</h4>
+                        <div class="metric">
+                            <span class="label">Red Areas:</span>
+                            <span class="value" id="redClusterCount">-</span>
+                        </div>
+                        <div class="metric">
+                            <span class="label">Analysis Focus:</span>
+                            <span class="value" id="redSingletons">Green Clusters</span>
+                        </div>
+                        <div class="metric">
+                            <span class="label">Context:</span>
+                            <span class="value" id="redAvgSize">Red/Black Background</span>
+                        </div>
+                    </div>
+                    
+                    <div class="result-card">
+                        <h4>Surrounded Analysis</h4>
+                        <div class="metric">
+                            <span class="label">Green Islands in Red:</span>
+                            <span class="value" id="greenInRed">-</span>
+                        </div>
+                        <div class="metric">
+                            <span class="label">Green in Black Background:</span>
+                            <span class="value" id="redInGreen">-</span>
+                        </div>
+                        <div class="metric">
+                            <span class="label">Potential Rescue Events:</span>
+                            <span class="value" id="rescueEvents">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

@@ -91,6 +91,17 @@ class FluorescenceAnalyzer {
     }
     
     loadImage(file) {
+        const fileName = file.name.toLowerCase();
+        const isTiff = fileName.endsWith('.tif') || fileName.endsWith('.tiff');
+        
+        if (isTiff) {
+            this.loadTiffImage(file);
+        } else {
+            this.loadStandardImage(file);
+        }
+    }
+    
+    loadStandardImage(file) {
         const reader = new FileReader();
         reader.onload = (e) => {
             this.image = new Image();
@@ -101,6 +112,216 @@ class FluorescenceAnalyzer {
             this.image.src = e.target.result;
         };
         reader.readAsDataURL(file);
+    }
+    
+    loadTiffImage(file) {
+        console.log('🔍 Loading TIFF file:', file.name, `(${(file.size/1024/1024).toFixed(2)} MB)`);
+        
+        // Show loading indicator
+        this.uploadBox.style.opacity = '0.7';
+        this.uploadBox.innerHTML = '<i class="upload-icon">⏳</i><p>Processing TIFF file...</p>';
+        
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            const arrayBuffer = e.target.result;
+            
+            // Method 1: Enhanced UTIF.js (best for LZW compression)
+            if (typeof UTIF !== 'undefined') {
+                try {
+                    console.log('📦 Trying UTIF.js (LZW compression support)...');
+                    
+                    const ifds = UTIF.decode(arrayBuffer);
+                    if (ifds && ifds.length > 0) {
+                        const firstImage = ifds[0];
+                        console.log(`📊 TIFF info: ${firstImage.width}×${firstImage.height}, ${firstImage.t258?.[0] || 8}-bit, compression: ${this.getTiffCompressionName(firstImage.t259?.[0])}`);
+                        
+                        UTIF.decodeImage(arrayBuffer, firstImage);
+                        
+                        const canvas = document.createElement('canvas');
+                        canvas.width = firstImage.width;
+                        canvas.height = firstImage.height;
+                        const ctx = canvas.getContext('2d');
+                        
+                        // Convert to RGBA8
+                        const rgba = UTIF.toRGBA8(firstImage);
+                        const imageData = ctx.createImageData(firstImage.width, firstImage.height);
+                        
+                        // Copy RGBA data
+                        for (let i = 0; i < rgba.length; i++) {
+                            imageData.data[i] = rgba[i];
+                        }
+                        
+                        ctx.putImageData(imageData, 0, 0);
+                        
+                        // Success!
+                        this.finalizeTiffLoading(canvas, 'UTIF.js');
+                        return;
+                    }
+                } catch (error) {
+                    console.log('❌ UTIF.js failed:', error.message);
+                }
+            }
+            
+            // Method 2: GeoTIFF (robust alternative)
+            if (typeof GeoTIFF !== 'undefined') {
+                try {
+                    console.log('🌍 Trying GeoTIFF library...');
+                    
+                    const tiff = await GeoTIFF.fromArrayBuffer(arrayBuffer);
+                    const image = await tiff.getImage();
+                    const rasters = await image.readRasters();
+                    
+                    const canvas = document.createElement('canvas');
+                    canvas.width = image.getWidth();
+                    canvas.height = image.getHeight();
+                    const ctx = canvas.getContext('2d');
+                    const imageData = ctx.createImageData(canvas.width, canvas.height);
+                    
+                    // Handle different channel configurations
+                    if (rasters.length >= 3) {
+                        // RGB or RGBA
+                        for (let i = 0; i < imageData.data.length; i += 4) {
+                            const pixelIndex = i / 4;
+                            imageData.data[i] = rasters[0][pixelIndex] || 0;     // R
+                            imageData.data[i + 1] = rasters[1][pixelIndex] || 0; // G
+                            imageData.data[i + 2] = rasters[2][pixelIndex] || 0; // B
+                            imageData.data[i + 3] = rasters[3] ? rasters[3][pixelIndex] : 255; // A
+                        }
+                    } else if (rasters.length === 1) {
+                        // Grayscale
+                        for (let i = 0; i < imageData.data.length; i += 4) {
+                            const pixelIndex = i / 4;
+                            const gray = rasters[0][pixelIndex] || 0;
+                            imageData.data[i] = gray;     // R
+                            imageData.data[i + 1] = gray; // G
+                            imageData.data[i + 2] = gray; // B
+                            imageData.data[i + 3] = 255;  // A
+                        }
+                    }
+                    
+                    ctx.putImageData(imageData, 0, 0);
+                    this.finalizeTiffLoading(canvas, 'GeoTIFF');
+                    return;
+                    
+                } catch (error) {
+                    console.log('❌ GeoTIFF failed:', error.message);
+                }
+            }
+            
+            // Method 3: TIFF.js (original)
+            if (typeof Tiff !== 'undefined') {
+                try {
+                    console.log('📄 Trying TIFF.js library...');
+                    const tiff = new Tiff({ buffer: arrayBuffer });
+                    const canvas = tiff.toCanvas();
+                    
+                    this.finalizeTiffLoading(canvas, 'TIFF.js');
+                    return;
+                    
+                } catch (error) {
+                    console.log('❌ TIFF.js failed:', error.message);
+                }
+            }
+            
+            // Method 4: Browser native (last resort)
+            console.log('🌐 Trying browser native TIFF support...');
+            try {
+                const blob = new Blob([arrayBuffer], { type: 'image/tiff' });
+                const url = URL.createObjectURL(blob);
+                
+                this.image = new Image();
+                this.image.onload = () => {
+                    console.log('✅ TIFF loaded with browser native support');
+                    this.resetUploadBox();
+                    this.setupCanvas();
+                    this.showControls();
+                    URL.revokeObjectURL(url);
+                };
+                
+                this.image.onerror = () => {
+                    console.log('❌ Browser native TIFF support failed');
+                    this.handleTiffFailure();
+                    URL.revokeObjectURL(url);
+                };
+                
+                this.image.src = url;
+                return;
+                
+            } catch (error) {
+                console.log('❌ Browser native failed:', error.message);
+            }
+            
+            // All methods failed
+            this.handleTiffFailure();
+        };
+        
+        reader.onerror = (error) => {
+            console.error('📁 FileReader error:', error);
+            this.resetUploadBox();
+            alert('Error reading TIFF file. Please try again.');
+        };
+        
+        reader.readAsArrayBuffer(file);
+    }
+    
+    finalizeTiffLoading(canvas, method) {
+        console.log(`✅ TIFF loaded successfully with ${method}`);
+        
+        this.image = new Image();
+        this.image.onload = () => {
+            this.resetUploadBox();
+            this.setupCanvas();
+            this.showControls();
+        };
+        this.image.onerror = () => {
+            console.error('❌ Error converting canvas to image');
+            this.handleTiffFailure();
+        };
+        
+        this.image.src = canvas.toDataURL('image/png');
+    }
+    
+    handleTiffFailure() {
+        console.log('❌ All TIFF loading methods failed');
+        this.resetUploadBox();
+        
+        const message = `Unable to load this TIFF file automatically.
+        
+This TIFF format may use unsupported compression or features.
+
+Solutions:
+• Convert to PNG using ImageJ, Photoshop, or online converter
+• Try a different TIFF file
+• Use JPEG or PNG format instead
+
+The analysis will work identically with converted files!`;
+        
+        alert(message);
+    }
+    
+    resetUploadBox() {
+        this.uploadBox.style.opacity = '1';
+        this.uploadBox.innerHTML = `
+            <i class="upload-icon">📁</i>
+            <p>Drop fluorescence image here or click to upload<br>
+            <small>Supports JPEG, PNG, TIFF, and other formats</small><br>
+            <small style="color: #666;">💡 If TIFF doesn't work, try converting to PNG first</small></p>
+        `;
+    }
+    
+    getTiffCompressionName(compressionCode) {
+        const compressions = {
+            1: 'None',
+            2: 'CCITT 1D',
+            3: 'Group 3 Fax',
+            4: 'Group 4 Fax',
+            5: 'LZW',
+            6: 'JPEG (old)',
+            7: 'JPEG',
+            8: 'Deflate',
+            32773: 'PackBits'
+        };
+        return compressions[compressionCode] || `Unknown (${compressionCode})`;
     }
     
     setupCanvas() {

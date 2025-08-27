@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fluorescence Image Analyzer</title>
     <link rel="stylesheet" href="styles.css">
+    <!-- Enhanced TIFF support with multiple libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/tiff.js@0.16.1/tiff.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/utif@4.0.1/UTIF.js"></script>
+    <!-- Additional robust TIFF decoder -->
+    <script src="https://cdn.jsdelivr.net/npm/geotiff@2.0.7/dist-browser/geotiff.js"></script>
 </head>
 <body>
     <div class="container">
@@ -18,8 +23,10 @@
             <div class="upload-section">
                 <div class="upload-box" id="uploadBox">
                     <i class="upload-icon">📁</i>
-                    <p>Drop fluorescence image here or click to upload</p>
-                    <input type="file" id="imageInput" accept="image/*" hidden>
+                    <p>Drop fluorescence image here or click to upload<br>
+                    <small>Supports JPEG, PNG, TIFF, and other formats</small><br>
+                    <small style="color: #666;">💡 If TIFF doesn't work, try converting to PNG first</small></p>
+                    <input type="file" id="imageInput" accept="image/*,.tif,.tiff" hidden>
                 </div>
             </div>
 

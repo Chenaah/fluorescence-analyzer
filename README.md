@@ -33,9 +33,10 @@ A browser-based tool for quantitative analysis of red/green fluorescence images,
 ## Detailed Usage
 
 ### Image Upload
-- Supports common image formats (JPEG, PNG, TIFF, etc.)
-- Images are automatically scaled for display while preserving original resolution for analysis
-- Drag and drop interface for quick workflow
+- **Full TIFF Support**: Native support for TIFF files commonly used in fluorescence microscopy
+- **Multiple Formats**: JPEG, PNG, TIFF (.tif, .tiff), and other standard image formats
+- **Preserved Resolution**: Images are scaled for display while preserving original resolution for analysis
+- **Drag and Drop**: Quick workflow with drag and drop interface
 
 ### ROI (Region of Interest) Selection
 - Click "Draw Polygon ROI" to start drawing

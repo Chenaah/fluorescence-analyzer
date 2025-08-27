@@ -84,32 +84,55 @@ class FluorescenceAnalyzer {
     }
     
     handleImageUpload(e) {
+        console.log('📁 File upload triggered');
         const file = e.target.files[0];
         if (file) {
+            console.log('📄 File selected:', file.name, file.type, `${(file.size/1024/1024).toFixed(2)} MB`);
             this.loadImage(file);
+        } else {
+            console.log('❌ No file selected');
         }
     }
     
     loadImage(file) {
+        console.log('🔄 Starting image load process...');
         const fileName = file.name.toLowerCase();
         const isTiff = fileName.endsWith('.tif') || fileName.endsWith('.tiff');
         
-        if (isTiff) {
-            this.loadTiffImage(file);
-        } else {
-            this.loadStandardImage(file);
+        console.log(`📋 File analysis: ${isTiff ? 'TIFF' : 'Standard'} format detected`);
+        
+        try {
+            if (isTiff) {
+                this.loadTiffImage(file);
+            } else {
+                this.loadStandardImage(file);
+            }
+        } catch (error) {
+            console.error('💥 Error in loadImage:', error);
+            alert('Error processing image file. Please try again.');
         }
     }
     
     loadStandardImage(file) {
+        console.log('🖼️ Loading standard image format...');
         const reader = new FileReader();
         reader.onload = (e) => {
+            console.log('📖 FileReader completed, creating image object...');
             this.image = new Image();
             this.image.onload = () => {
+                console.log(`✅ Standard image loaded: ${this.image.width}×${this.image.height}`);
                 this.setupCanvas();
                 this.showControls();
             };
+            this.image.onerror = (error) => {
+                console.error('❌ Error loading standard image:', error);
+                alert('Error loading image. Please check the file format and try again.');
+            };
             this.image.src = e.target.result;
+        };
+        reader.onerror = (error) => {
+            console.error('❌ FileReader error:', error);
+            alert('Error reading image file. Please try again.');
         };
         reader.readAsDataURL(file);
     }
@@ -306,7 +329,12 @@ The analysis will work identically with converted files!`;
             <p>Drop fluorescence image here or click to upload<br>
             <small>Supports JPEG, PNG, TIFF, and other formats</small><br>
             <small style="color: #666;">💡 If TIFF doesn't work, try converting to PNG first</small></p>
+            <input type="file" id="imageInput" accept="image/*,.tif,.tiff" hidden>
         `;
+        
+        // Re-establish the file input reference and event listener
+        this.imageInput = document.getElementById('imageInput');
+        this.imageInput.addEventListener('change', this.handleImageUpload.bind(this));
     }
     
     getTiffCompressionName(compressionCode) {
@@ -965,6 +993,20 @@ The analysis will work identically with converted files!`;
 
 // Initialize the application
 document.addEventListener('DOMContentLoaded', () => {
-    new FluorescenceAnalyzer();
+    console.log('🚀 Fluorescence Analyzer starting...');
+    
+    // Check library availability
+    console.log('📚 Library availability check:');
+    console.log('  UTIF.js:', typeof UTIF !== 'undefined' ? '✅ Available' : '❌ Missing');
+    console.log('  TIFF.js:', typeof Tiff !== 'undefined' ? '✅ Available' : '❌ Missing');
+    console.log('  GeoTIFF:', typeof GeoTIFF !== 'undefined' ? '✅ Available' : '❌ Missing');
+    
+    try {
+        new FluorescenceAnalyzer();
+        console.log('✅ Application initialized successfully');
+    } catch (error) {
+        console.error('💥 Failed to initialize application:', error);
+        alert('Application failed to start. Please check the browser console for details.');
+    }
 });
 
